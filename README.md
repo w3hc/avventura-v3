@@ -112,7 +112,7 @@ SELECT story, -SUM(amount) / 1e6 AS price_eur, SUM(llm_cost) / 1e6 AS llm_cost_e
 FROM ledger WHERE owner = 'platform' GROUP BY story;
 ```
 
-Once its total price reaches the limit, `POST /start` and `POST /move` on the free story return `402 Payment Required` (`Free story limit reached`) without calling the AI, and it stays stopped: it doesn't fall back to the creator's balance. The request that crosses the limit can take it slightly above. Later stories are billed to the creator as usual.
+Once its total price reaches the limit, the free story is billed to the creator's balance like any other story, auto top-up included: with no credits, `POST /start` and `POST /move` return `402 Payment Required` (`Not enough credits`) without calling the AI, and a top-up with `POST /credits` lets games in progress go on. The request that crosses the limit can take it slightly above. Later stories are billed to the creator as usual.
 
 The platform's total free spend, summed over every address, is also capped at `FREE_DAILY_LIMIT` euros per UTC day (default `4.2`, same validation). Once the `platform` owner's `llm` charges since UTC midnight reach it, `POST /stories` for a free first story, and `POST /start` and `POST /move` on a free story, return `402 Payment Required` (`Too many people got their free credits today: please retry tomorrow!`) without calling the AI or falling back to the creator's balance, until the next UTC day. A free story that couldn't be created stays claimable.
 

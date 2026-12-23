@@ -1776,7 +1776,7 @@ describe('AppController', () => {
     });
 
     it.each(['start', 'move'])(
-      'refuses to %s with 402 once the free story reaches the limit',
+      "bills the creator's credits to %s once the free story reaches the limit",
       async (route) => {
         await createFree();
         credits().chargeFreeStory({
@@ -1798,13 +1798,52 @@ describe('AppController', () => {
 
         await request();
         expect(credits().freeStorySpent('first')).toBe(0.46);
+        expect(checkAutoTopup).not.toHaveBeenCalled();
+
+        await request();
+        expect(generate).toHaveBeenCalledTimes(2);
+        expect(credits().freeStorySpent('first')).toBe(0.46);
+        expect(credits().balance(STRANGER)).toBe(4.87);
+        expect(checkAutoTopup).toHaveBeenCalledWith(STRANGER);
+      },
+    );
+
+    it.each(['start', 'move'])(
+      'refuses to %s the free story past the limit until the creator tops up',
+      async (route) => {
+        await create('first');
+        credits().chargeFreeStory({
+          story: 'first',
+          llmCost: 0.3,
+          amount: 0.4,
+        });
+        const generate = mockGenerate();
+        mockGame();
+
+        const request = () =>
+          route === 'start'
+            ? appController['appService'].start('first', 'en')
+            : appController['appService'].move('GAME', 0);
+
         await expect(request()).rejects.toMatchObject({
           status: 402,
-          message: 'Free story limit reached',
+          message: 'Not enough credits',
         });
+        expect(generate).not.toHaveBeenCalled();
+
+        process.env.CREDITS_PASSWORD = 'secret';
+        try {
+          appController.addCredits({
+            address: STRANGER,
+            amount: 1,
+            password: 'secret',
+          });
+        } finally {
+          delete process.env.CREDITS_PASSWORD;
+        }
+        await request();
         expect(generate).toHaveBeenCalledTimes(1);
-        expect(credits().balance(STRANGER)).toBe(5);
-        expect(checkAutoTopup).not.toHaveBeenCalled();
+        expect(credits().balance(STRANGER)).toBe(0.87);
       },
     );
 
@@ -1897,7 +1936,7 @@ describe('AppController', () => {
     });
 
     it('reads the limit from FREE_STORY_LIMIT', async () => {
-      await createFree();
+      await create('first');
       process.env.FREE_STORY_LIMIT = '0.1';
       const limited = new AppService(
         app.get(PricingService),
@@ -1908,7 +1947,7 @@ describe('AppController', () => {
 
       await expect(limited.start('first', 'en')).rejects.toMatchObject({
         status: 402,
-        message: 'Free story limit reached',
+        message: 'Not enough credits',
       });
     });
   });

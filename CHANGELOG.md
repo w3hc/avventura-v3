@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Once a free story reaches `FREE_STORY_LIMIT`, its requests are billed to the creator's balance instead of returning 402 `Free story limit reached`, so topping up the creator lets their games go on. With no credits, they return 402 `Not enough credits`.
+
 ### Added
 
 - `FREE_DAILY_LIMIT` (default `4.2`) caps the platform's total free spend per UTC day, over every address. Once crossed, free story creations and requests on free stories return 402 `Too many people got their free credits today: please retry tomorrow!` until the next day ([#62](https://github.com/w3hc/avventura-v3/issues/62)).

@@ -383,7 +383,9 @@ export class AppService implements OnModuleInit {
 
   // Returns who pays for a request on the story: the platform for its
   // owner's free story until its total price reaches FREE_STORY_LIMIT and
-  // while the day's free spend is under FREE_DAILY_LIMIT, the owner otherwise
+  // while the day's free spend is under FREE_DAILY_LIMIT, the owner otherwise.
+  // Past FREE_STORY_LIMIT, the free story is billed to its owner's credits,
+  // so a top-up lets its games go on.
   private payerOf(story: StoryData): { owner: string; free: boolean } {
     const owner = this.ownerOf(story);
     if (owner === null || this.creditsService.freeStory(owner) !== story.slug) {
@@ -391,13 +393,10 @@ export class AppService implements OnModuleInit {
     }
     const spent = this.creditsService.freeStorySpent(story.slug);
     if (spent >= this.freeStoryLimit) {
-      this.logger.warn(
-        `Free story ${story.slug} reached its limit (€${spent} of €${this.freeStoryLimit})`,
+      this.logger.log(
+        `Free story ${story.slug} reached its limit (€${spent} of €${this.freeStoryLimit}): billing ${owner}`,
       );
-      throw new HttpException(
-        'Free story limit reached',
-        HttpStatus.PAYMENT_REQUIRED,
-      );
+      return { owner: this.assertCredits(owner, story.slug), free: false };
     }
     this.assertFreeDay();
     return { owner, free: true };
